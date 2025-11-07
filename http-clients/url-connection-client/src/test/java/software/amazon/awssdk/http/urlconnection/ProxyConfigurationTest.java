@@ -51,7 +51,8 @@ public class ProxyConfigurationTest {
         System.setProperty("http.proxyHost", host);
         System.setProperty("http.proxyPort", Integer.toString(port));
 
-        ProxyConfiguration config = ProxyConfiguration.builder().useSystemPropertyValues(true).build();
+        ProxyConfiguration.Builder builder = ProxyConfiguration.builder().useSystemPropertyValues(true);
+        ProxyConfiguration config = builder.build();
 
         assertThat(config.host()).isEqualTo(host);
         assertThat(config.port()).isEqualTo(port);
@@ -60,10 +61,10 @@ public class ProxyConfigurationTest {
 
     @Test
     void testEndpointValues_SystemPropertyDisabled() {
-        ProxyConfiguration config = ProxyConfiguration.builder()
+        ProxyConfiguration.Builder builder = ProxyConfiguration.builder()
                                                       .endpoint(URI.create("http://localhost:1234"))
-                                                      .useSystemPropertyValues(Boolean.FALSE)
-                                                      .build();
+                                                      .useSystemPropertyValues(Boolean.FALSE);
+        ProxyConfiguration config = builder.build();
 
         assertThat(config.host()).isEqualTo("localhost");
         assertThat(config.port()).isEqualTo(1234);
@@ -81,11 +82,12 @@ public class ProxyConfigurationTest {
         System.setProperty("http.nonProxyHosts", "bar.com");
         System.setProperty("http.proxyUser", "user");
 
-        ProxyConfiguration config = ProxyConfiguration.builder()
-                                                      .endpoint(URI.create("http://localhost:1234"))
+        URI endpoint = URI.create("http://localhost:1234");
+        ProxyConfiguration.Builder builder = ProxyConfiguration.builder()
+                                                      .endpoint(endpoint)
                                                       .nonProxyHosts(nonProxyHosts)
-                                                      .useSystemPropertyValues(Boolean.FALSE)
-                                                      .build();
+                                                      .useSystemPropertyValues(Boolean.FALSE);
+        ProxyConfiguration config = builder.build();
 
         assertThat(config.host()).isEqualTo("localhost");
         assertThat(config.port()).isEqualTo(1234);
@@ -98,15 +100,15 @@ public class ProxyConfigurationTest {
         Set<String> nonProxyHosts = new HashSet<>();
         nonProxyHosts.add("foo.com");
 
-        // system property should not be used
+        // system property should be used
         System.setProperty("http.proxyHost", "foo.com");
         System.setProperty("http.proxyPort", "5555");
         System.setProperty("http.nonProxyHosts", "bar.com");
         System.setProperty("http.proxyUser", "user");
 
-        ProxyConfiguration config = ProxyConfiguration.builder()
-                                                      .nonProxyHosts(nonProxyHosts)
-                                                      .build();
+        ProxyConfiguration.Builder builder = ProxyConfiguration.builder()
+                                                      .nonProxyHosts(nonProxyHosts);
+        ProxyConfiguration config = builder.build();
 
         assertThat(config.nonProxyHosts()).isEqualTo(nonProxyHosts);
         assertThat(config.host()).isEqualTo("foo.com");
@@ -115,13 +117,22 @@ public class ProxyConfigurationTest {
 
     @Test
     void testProxyConfigurationWithoutNonProxyHosts_toBuilder_shouldNotThrowNPE() {
-        ProxyConfiguration proxyConfiguration =
-            ProxyConfiguration.builder()
-                              .endpoint(URI.create("http://localhost:4321"))
+        URI endpoint = URI.create("http://localhost:4321");
+        ProxyConfiguration.Builder builder = ProxyConfiguration.builder()
+                              .endpoint(endpoint)
                               .username("username")
                               .password("password")
-                              .build();
+                              .useSystemPropertyValues(false);
+        ProxyConfiguration proxyConfiguration = builder.build();
 
-        assertThat(proxyConfiguration.toBuilder()).isNotNull();
+        ProxyConfiguration.Builder rebuilder = proxyConfiguration.toBuilder();
+        assertThat(rebuilder).isNotNull();
+
+        // Actually use the rebuilder to verify it works correctly
+        ProxyConfiguration rebuilt = rebuilder.username("newuser").build();
+        assertThat(rebuilt.username()).isEqualTo("newuser");
+        assertThat(rebuilt.password()).isEqualTo("password");
+        assertThat(rebuilt.host()).isEqualTo("localhost");
+        assertThat(rebuilt.port()).isEqualTo(4321);
     }
 }
